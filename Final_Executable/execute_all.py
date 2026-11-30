@@ -163,12 +163,12 @@ def main():
 # -----------------------------------
 if __name__ == "__main__":
     main()
-                    print(e)
+    print("All jobs completed. Final status:")
 
-        print_status_table()
+    print_status_table()
 
-    else:
-        print("Skipping consolidated files because some jobs failed")
+else:
+    print("Skipping consolidated files because some jobs failed")
 
 
 # -----------------------------------
