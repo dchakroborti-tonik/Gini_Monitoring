@@ -114,7 +114,6 @@ def main():
     monitor_thread.start()
 
     with ThreadPoolExecutor(max_workers=6) as executor:
-
         futures = [executor.submit(run_python_file, file) for file in PY_FILES]
 
         for future in as_completed(futures):
@@ -132,11 +131,9 @@ def main():
     # Run consolidated files in parallel, only if all individual jobs passed
     # -----------------------------------
     if not failed:
-
         print("All parallel jobs completed successfully")
 
         with ThreadPoolExecutor(max_workers=len(CONSOLIDATED_FILES)) as executor:
-
             consolidated_futures = {
                 executor.submit(run_python_file, file): file
                 for file in CONSOLIDATED_FILES
