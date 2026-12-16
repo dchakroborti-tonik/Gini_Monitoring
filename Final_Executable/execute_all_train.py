@@ -8,20 +8,20 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 # List your parallel python files
 # -----------------------------------
 PY_FILES = [
-    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_alpha_cash_stack_model.py",
-    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_beta_cash_stack_credo_score.py",
-    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_Cash_beta_cash_appscore_model.py",
-    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_Cash_beta_cash_demo_model.py",
-    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_Cash_beta_cash_stack_model.py",
-    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_Cash_beta_event_model_cash.py",
-    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_Cash_cic_model_cash.py",
-    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_Cash_transaction_model.py",
-    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Sil_Train_Models\Sil_Train_Models_Executables\Gini_calculation_train_sil_alpha_Stackmodel_sil.py",
-    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Sil_Train_Models\Sil_Train_Models_Executables\Gini_calculation_train_sil_beta_app_score_sil.py",
-    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Sil_Train_Models\Sil_Train_Models_Executables\Gini_calculation_train_sil_beta_sil_demo_score.py",
-    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Sil_Train_Models\Sil_Train_Models_Executables\Gini_calculation_train_sil_beta_sil_stack_score_model.py",
-    # # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Sil_Train_Models\Sil_Train_Models_Executables\Gini_calculation_train_sil_beta_stack_model_sil_credo_score.py",
-    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Sil_Train_Models\Sil_Train_Models_Executables\Gini_calculation_train_sil_cic_model_sil.py",
+    r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_alpha_cash_stack_model.py",
+    r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_beta_cash_stack_credo_score.py",
+    r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_Cash_beta_cash_appscore_model.py",
+    r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_Cash_beta_cash_demo_model.py",
+    r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_Cash_beta_cash_stack_model.py",
+    r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_Cash_beta_event_model_cash.py",
+    r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_Cash_cic_model_cash.py",
+    r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Cash_Train_Models\Cash_Train_Model_Executables\Gini_Calculation_Train_Cash_transaction_model.py",
+    r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Sil_Train_Models\Sil_Train_Models_Executables\Gini_calculation_train_sil_alpha_Stackmodel_sil.py",
+    r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Sil_Train_Models\Sil_Train_Models_Executables\Gini_calculation_train_sil_beta_app_score_sil.py",
+    r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Sil_Train_Models\Sil_Train_Models_Executables\Gini_calculation_train_sil_beta_sil_demo_score.py",
+    r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Sil_Train_Models\Sil_Train_Models_Executables\Gini_calculation_train_sil_beta_sil_stack_score_model.py",
+    # r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Sil_Train_Models\Sil_Train_Models_Executables\Gini_calculation_train_sil_beta_stack_model_sil_credo_score.py",
+    r"D:\OneDrive - Tonik Financial Pte Ltd\MyStuff\Data Engineering\Model_Monitoring_Individual_scripts\Gini_Monitoring\Sil_Train_Models\Sil_Train_Models_Executables\Gini_calculation_train_sil_cic_model_sil.py",
 ]
 
 CONSOLIDATED_FILES = [

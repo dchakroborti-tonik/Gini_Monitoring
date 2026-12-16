@@ -21,6 +21,7 @@ which means a fresh export is needed for the apps-score Prediction fix.
 Install:  pip install duckdb google-cloud-bigquery google-cloud-storage
 Auth   :  gcloud auth application-default login   (or a service account)
 """
+
 from __future__ import annotations
 
 import json
@@ -48,86 +49,122 @@ log = logging.getLogger("ml_vector_pipeline")
 PROJECT_ID = "prj-prod-dataplatform"
 BUCKET = "prod-asia-southeast1-tonik-report-analytics"
 GCS_BASE_PREFIX = "DC/Parquet_dump"
-GCS_EXPORT_SUBFOLDER = "ml_model_run_details"   # cleaned on every export
-BQ_LOCATION = "asia-southeast1"                 # must match the bucket's location
+GCS_EXPORT_SUBFOLDER = "ml_model_run_details"  # cleaned on every export
+BQ_LOCATION = "asia-southeast1"  # must match the bucket's location
 TABLE_NAME = "dd_ml_models_vector_details"
 DUCKDB_PATH = "dd_ml_models_vector_details.duckdb"
 
 DTYPE_FLOAT, DTYPE_DATE, DTYPE_STRING = "Float64", "Date", "String"
 
 SQL_QUERY = """
-with b1 as
+WITH b1 AS (
+  SELECT
+    SAFE_CAST(`customerId` AS INT64) AS customerId,
+    `digitalLoanAccountId`,
+    CAST(`prediction` AS STRING) AS raw_prediction,
+    COALESCE(
+      SAFE_CAST(TRIM(CAST(`prediction` AS STRING)) AS FLOAT64),
+      SAFE_CAST(
+        JSON_VALUE(
+          REGEXP_REPLACE(
+            REPLACE(TRIM(CAST(`prediction` AS STRING)), "'", '"'),
+            r':\s*None\b',
+            ': null'
+          ),
+          '$.combined_score'
+        ) AS FLOAT64
+      )
+    ) AS prediction,
+    CASE
+      WHEN `modelDisplayName` LIKE '%Alpha-Cash-CIC-Model%' THEN 'cic_model_cash'
+      WHEN `modelDisplayName` LIKE '%Alpha Cash CIC Model%' THEN 'cic_model_cash'
+      WHEN `modelDisplayName` LIKE '%cic_model_sil%' THEN 'cic_model_sil'
+      WHEN `modelDisplayName` LIKE '%Alpha - CIC-SIL-Model%' THEN 'cic_model_sil'
+      WHEN `modelDisplayName` LIKE '%Sil-Alpha-CIC-SIL-Model%' THEN 'cic_model_sil'
+      WHEN `modelDisplayName` LIKE '%Alpha-Cash-Stack-Model%' THEN 'alpha_stack_model_cash'
+      WHEN `modelDisplayName` LIKE '%alpha_stack_model_cash%' THEN 'alpha_stack_model_cash'
+      WHEN `modelDisplayName` LIKE '%Alpha - StackingModel%' THEN 'alpha_stack_model_sil'
+      WHEN `modelDisplayName` LIKE '%alpha_stack_model_sil%' THEN 'alpha_stack_model_sil'
+      WHEN `modelDisplayName` LIKE '%Beta-Cash-AppScore-Model%' THEN 'apps_score_cash'
+      WHEN `modelDisplayName` LIKE '%Beta-Cash-Demo-Model%' THEN 'beta_demo_model_cash'
+      WHEN `modelDisplayName` LIKE '%Beta-Cash-Stack-Model%' THEN 'beta_stack_model_cash'
+      WHEN `modelDisplayName` LIKE '%Beta - AppsScoreModel%' THEN 'apps_score_model_sil'
+      WHEN `modelDisplayName` LIKE '%Beta - DemoScoreModel%' THEN 'beta_demo_model_sil'
+      WHEN `modelDisplayName` LIKE '%Beta - StackScoreModel%' THEN 'beta_stack_model_sil'
+      ELSE `modelDisplayName`
+    END AS modelDisplayName,
+    `modelVersionId`,
+    `calcFeature`,
+    `trenchCategory`,
+    `deviceOs`,
+    'Prod' AS Data_selection
+  FROM `prj-prod-dataplatform.audit_balance.ml_model_run_details`
+
+  UNION ALL
+
+  SELECT
+    SAFE_CAST(`customerId` AS INT64) AS customerId,
+    `digitalLoanAccountId`,
+    CAST(`prediction` AS STRING) AS raw_prediction,
+    COALESCE(
+      SAFE_CAST(TRIM(CAST(`prediction` AS STRING)) AS FLOAT64),
+      SAFE_CAST(
+        JSON_VALUE(
+          REGEXP_REPLACE(
+            REPLACE(TRIM(CAST(`prediction` AS STRING)), "'", '"'),
+            r':\s*None\b',
+            ': null'
+          ),
+          '$.combined_score'
+        ) AS FLOAT64
+      )
+    ) AS prediction,
+    CASE
+      WHEN `modelDisplayName` LIKE '%Alpha-Cash-CIC-Model%' THEN 'cic_model_cash'
+      WHEN `modelDisplayName` LIKE '%Alpha Cash CIC Model%' THEN 'cic_model_cash'
+      WHEN `modelDisplayName` LIKE '%cic_model_sil%' THEN 'cic_model_sil'
+      WHEN `modelDisplayName` LIKE '%Alpha - CIC-SIL-Model%' THEN 'cic_model_sil'
+      WHEN `modelDisplayName` LIKE '%Sil-Alpha-CIC-SIL-Model%' THEN 'cic_model_sil'
+      WHEN `modelDisplayName` LIKE '%Alpha-Cash-Stack-Model%' THEN 'alpha_stack_model_cash'
+      WHEN `modelDisplayName` LIKE '%alpha_stack_model_cash%' THEN 'alpha_stack_model_cash'
+      WHEN `modelDisplayName` LIKE '%Alpha - StackingModel%' THEN 'alpha_stack_model_sil'
+      WHEN `modelDisplayName` LIKE '%alpha_stack_model_sil%' THEN 'alpha_stack_model_sil'
+      WHEN `modelDisplayName` LIKE '%Beta-Cash-AppScore-Model%' THEN 'apps_score_cash'
+      WHEN `modelDisplayName` LIKE '%Beta-Cash-Demo-Model%' THEN 'beta_demo_model_cash'
+      WHEN `modelDisplayName` LIKE '%Beta-Cash-Stack-Model%' THEN 'beta_stack_model_cash'
+      WHEN `modelDisplayName` LIKE '%Beta - AppsScoreModel%' THEN 'apps_score_model_sil'
+      WHEN `modelDisplayName` LIKE '%Beta - DemoScoreModel%' THEN 'beta_demo_model_sil'
+      WHEN `modelDisplayName` LIKE '%Beta - StackScoreModel%' THEN 'beta_stack_model_sil'
+      ELSE `modelDisplayName`
+    END AS modelDisplayName,
+    `modelVersionId`,
+    `calcFeature`,
+    `trenchCategory`,
+    `deviceOs`,
+    `Data_selection`
+  FROM `prj-prod-dataplatform.dap_ds_poweruser_playground.ml_training_model_run_details_20260116`
+),
+b2 as 
 (SELECT
-  safe_cast(`customerId` as int64) customerId,
-  `digitalLoanAccountId`,
-  cast(`prediction` as string) prediction,
-  case when `modelDisplayName` like '%Alpha-Cash-CIC-Model%' then 'cic_model_cash'
-       when `modelDisplayName` like '%Alpha Cash CIC Model%' then 'cic_model_cash'
-       when `modelDisplayName` like '%cic_model_sil%' then 'cic_model_sil'
-       when `modelDisplayName` like '%Alpha - CIC-SIL-Model%' then 'cic_model_sil'
-       when `modelDisplayName` like '%Sil-Alpha-CIC-SIL-Model%' then 'cic_model_sil'
-       when `modelDisplayName` like '%Alpha-Cash-Stack-Model%' then 'alpha_stack_model_cash'
-       when `modelDisplayName` like '%alpha_stack_model_cash%' then 'alpha_stack_model_cash'
-       when `modelDisplayName` like '%Alpha - StackingModel%' then 'alpha_stack_model_sil'
-       when `modelDisplayName` like '%alpha_stack_model_sil%' then 'alpha_stack_model_sil'
-       when `modelDisplayName` like '%Beta-Cash-AppScore-Model%' then 'apps_score_cash'
-       when `modelDisplayName` like '%Beta-Cash-Demo-Model%' then 'beta_demo_model_cash'
-       when `modelDisplayName` like '%Beta-Cash-Stack-Model%'then 'beta_stack_model_cash'
-       when `modelDisplayName` like '%Beta - AppsScoreModel%'then 'apps_score_model_sil'
-       when `modelDisplayName` like '%Beta - DemoScoreModel%' then 'beta_demo_model_sil'
-       when `modelDisplayName` like '%Beta - StackScoreModel%'then 'beta_stack_model_sil'
-       else `modelDisplayName` end modelDisplayName,      
-  `modelVersionId`,
-  `calcFeature`,
-  `trenchCategory`,
-  `deviceOs`,
-  'Prod' Data_selection
-FROM `prj-prod-dataplatform.audit_balance.ml_model_run_details`
-union all
-SELECT
-  safe_cast(`customerId` as int64) customerId,
-  `digitalLoanAccountId`,
-  cast(`prediction` as string) prediction,
-  case when `modelDisplayName` like '%Alpha-Cash-CIC-Model%' then 'cic_model_cash'
-       when `modelDisplayName` like '%Alpha Cash CIC Model%' then 'cic_model_cash'
-       when `modelDisplayName` like '%cic_model_sil%' then 'cic_model_sil'
-       when `modelDisplayName` like '%Alpha - CIC-SIL-Model%' then 'cic_model_sil'
-       when `modelDisplayName` like '%Sil-Alpha-CIC-SIL-Model%' then 'cic_model_sil'
-       when `modelDisplayName` like '%Alpha-Cash-Stack-Model%' then 'alpha_stack_model_cash'
-       when `modelDisplayName` like '%alpha_stack_model_cash%' then 'alpha_stack_model_cash'
-       when `modelDisplayName` like '%Alpha - StackingModel%' then 'alpha_stack_model_sil'
-       when `modelDisplayName` like '%alpha_stack_model_sil%' then 'alpha_stack_model_sil'
-       when `modelDisplayName` like '%Beta-Cash-AppScore-Model%' then 'apps_score_cash'
-       when `modelDisplayName` like '%Beta-Cash-Demo-Model%' then 'beta_demo_model_cash'
-       when `modelDisplayName` like '%Beta-Cash-Stack-Model%'then 'beta_stack_model_cash'
-       when `modelDisplayName` like '%Beta - AppsScoreModel%'then 'apps_score_model_sil'
-       when `modelDisplayName` like '%Beta - DemoScoreModel%' then 'beta_demo_model_sil'
-       when `modelDisplayName` like '%Beta - StackScoreModel%'then 'beta_stack_model_sil'
-       else `modelDisplayName` end modelDisplayName,  
-  `modelVersionId`,
-  `calcFeature`,
-  `trenchCategory`,
-  `deviceOs`,
-  `Data_selection`
-FROM
-  `prj-prod-dataplatform.dap_ds_poweruser_playground.ml_training_model_run_details_20260116`
-)
-select
-    b1.customerId,
-    b1.digitalLoanAccountId,
-    b1.prediction,
-    b1.modelDisplayName,
-    b1.modelVersionId,
-    b1.calcFeature ,
-    b1.trenchCategory,
-    b1.deviceOs,
-    b1.Data_selection,
-  date(lmt.startApplyDateTime) application_date,
+  b1.customerId,
+  b1.digitalLoanAccountId,
+  b1.prediction,
+  b1.modelDisplayName,
+  b1.modelVersionId,
+  b1.calcFeature,
+  b1.trenchCategory,
+  b1.deviceOs,
+  b1.Data_selection,
+  DATE(lmt.startApplyDateTime) AS application_date,
   lmt.new_loan_type
-from b1
-Left join `risk_credit_mis.loan_master_table` lmt on b1.digitalLoanAccountId = lmt.digitalLoanAccountId
+FROM b1
+LEFT JOIN `risk_credit_mis.loan_master_table` AS lmt
+  ON b1.digitalLoanAccountId = lmt.digitalLoanAccountId
+)
+select * from b2 where lower(modelDisplayName) not like '%shadow%'
 ;
 """
+
 
 # --------------------------------------------------------------------------- #
 # Step 1 + 2: BigQuery -> GCS -> local
@@ -157,7 +194,9 @@ def export_query_to_gcs(
         stale = list(gcs.list_blobs(bucket, prefix=prefix))
         for blob in stale:
             blob.delete()
-        log.info("Deleted %d old object(s) under gs://%s/%s", len(stale), bucket, prefix)
+        log.info(
+            "Deleted %d old object(s) under gs://%s/%s", len(stale), bucket, prefix
+        )
 
     inner = sql.strip().rstrip(";").strip()
     select_list = (
@@ -204,7 +243,11 @@ def download_parquet_from_gcs(
 
     prefix = prefix.strip("/") + "/"
     client = storage.Client(project=project)
-    blobs = [b for b in client.list_blobs(bucket, prefix=prefix) if b.name.endswith(".parquet")]
+    blobs = [
+        b
+        for b in client.list_blobs(bucket, prefix=prefix)
+        if b.name.endswith(".parquet")
+    ]
     if not blobs:
         raise FileNotFoundError(f"No parquet files under gs://{bucket}/{prefix}")
 
@@ -228,9 +271,15 @@ def download_parquet_from_gcs(
                 part.unlink(missing_ok=True)
                 if attempt == attempts:
                     raise
-                wait = 2 ** attempt
-                log.warning("%s: download attempt %d/%d failed (%s); retrying in %ds",
-                            dest.name, attempt, attempts, exc, wait)
+                wait = 2**attempt
+                log.warning(
+                    "%s: download attempt %d/%d failed (%s); retrying in %ds",
+                    dest.name,
+                    attempt,
+                    attempts,
+                    exc,
+                    wait,
+                )
                 time.sleep(wait)
 
     with ThreadPoolExecutor(max_workers=workers) as ex:
@@ -267,14 +316,21 @@ PREDICTION_DICT_KEY = "combined_score"
 MISSING_TEXT = ("", "null", "none", "nan")
 # Keys of calcFeature that identify a record rather than describe it; never loaded as Features.
 # Matched case-insensitively on the last path segment (so `meta.customerId` is excluded too).
-EXCLUDE_FEATURES = ("customerId", "digitalLoanAccountId", "crifApplicationId", "loan_id")
+EXCLUDE_FEATURES = (
+    "customerId",
+    "digitalLoanAccountId",
+    "crifApplicationId",
+    "loan_id",
+)
 
 # Numeric text: 12, -3.5, .5, 1e-5  (leading-zero strings like '007' stay String: ids/zip codes)
-_NUM_RE = r'^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*$'
-_LEADING_ZERO_RE = r'^\s*[-+]?0\d'
+_NUM_RE = r"^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*$"
+_LEADING_ZERO_RE = r"^\s*[-+]?0\d"
 # ISO-like dates / timestamps: 2024-01-31, 2024/01/31, 2024-01-31T10:20:30.123Z, 2024-01-31 10:20
-_DATE_RE = (r'^\s*\d{4}[-/]\d{2}[-/]\d{2}'
-            r'([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?)?\s*$')
+_DATE_RE = (
+    r"^\s*\d{4}[-/]\d{2}[-/]\d{2}"
+    r"([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?)?\s*$"
+)
 
 
 # --- Python repr -> JSON ---------------------------------------------------- #
@@ -293,8 +349,14 @@ _TOKEN = re.compile(
 )
 _ESC = re.compile(r"\\(u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)", re.S)
 _SIMPLE_ESC = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "0": "\0"}
-_WORDS = {"None": "null", "null": "null", "True": "true", "true": "true",
-          "False": "false", "false": "false"}
+_WORDS = {
+    "None": "null",
+    "null": "null",
+    "True": "true",
+    "true": "true",
+    "False": "false",
+    "false": "false",
+}
 _NUM_ONLY = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 
 
@@ -329,16 +391,20 @@ def _quoted(t: str) -> bool:
 
 def _call_repl(m: "re.Match") -> str:
     text, args = m.group(), m.group("args").strip()
-    base = text[:text.index("(")].rsplit(".", 1)[-1]
+    base = text[: text.index("(")].rsplit(".", 1)[-1]
     inner = args[1:-1] if _quoted(args) else args
     if base == "Decimal":
         return _json_num(inner) if _NUM_ONLY.fullmatch(inner) else "null"
-    if _quoted(args):                        # Timestamp('2026-04-08 12:17:53'), UUID('..')
+    if _quoted(args):  # Timestamp('2026-04-08 12:17:53'), UUID('..')
         return _json_str(inner)
     if _NUM_ONLY.fullmatch(args):
         return _json_num(args)
     parts = [p.strip() for p in args.split(",")]
-    if base in ("datetime", "date") and 3 <= len(parts) <= 7 and all(p.isdigit() for p in parts):
+    if (
+        base in ("datetime", "date")
+        and 3 <= len(parts) <= 7
+        and all(p.isdigit() for p in parts)
+    ):
         y, mo, d, *rest = (int(p) for p in parts)
         out = f"{y:04d}-{mo:02d}-{d:02d}"
         if rest:
@@ -360,7 +426,7 @@ def _token_repl(m: "re.Match") -> str:
         return "null"
     if kind == "call":
         return _call_repl(m)
-    ev = m.group("ev")                       # <TrenchCategoryEnum.TRENCH_1: 'Trench 1'>
+    ev = m.group("ev")  # <TrenchCategoryEnum.TRENCH_1: 'Trench 1'>
     if ev is None:
         return json.dumps(m.group()[1:-1])
     if _quoted(ev):
@@ -411,7 +477,9 @@ def _map_chunks(fn, chunks: list, pool) -> list:
         try:
             return [x for part in pool.map(fn, chunks) for x in part]
         except BrokenProcessPool:
-            log.warning("Process pool died; converting the rest of this batch in-process")
+            log.warning(
+                "Process pool died; converting the rest of this batch in-process"
+            )
     return [x for chunk in chunks for x in fn(chunk)]
 
 
@@ -436,7 +504,9 @@ FROM read_parquet('__PATH__')
 
 # Rows the DuckDB-native path cannot use; they go through the Python converter.
 _CF_NEEDS_FIX = "cf_raw IS NOT NULL AND cf_raw <> '' AND NOT json_valid(cf_raw)"
-_PRED_NEEDS_FIX = "pred_raw IS NOT NULL AND pred_raw <> '' AND TRY_CAST(pred_raw AS DOUBLE) IS NULL"
+_PRED_NEEDS_FIX = (
+    "pred_raw IS NOT NULL AND pred_raw <> '' AND TRY_CAST(pred_raw AS DOUBLE) IS NULL"
+)
 
 # cf_json: valid JSON (or double-encoded JSON) as-is, else the Python-converted text;
 # then 1-element top-level arrays and known wrapper keys are unwrapped.
@@ -591,14 +661,23 @@ _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _KEY = re.compile(r"^[A-Za-z0-9_]+$")
 
 
-def _fill(template: str, path: str = "", table: str = "", run_date: str = "",
-          unwrap_array: bool = False, wrap_cond: str = "FALSE", nulls_table: str = "",
-          exclude_cond: str = "TRUE") -> str:
+def _fill(
+    template: str,
+    path: str = "",
+    table: str = "",
+    run_date: str = "",
+    unwrap_array: bool = False,
+    wrap_cond: str = "FALSE",
+    nulls_table: str = "",
+    exclude_cond: str = "TRUE",
+) -> str:
     repl = {
         "__PATH__": path.replace("'", "''"),
         "__TABLE__": table,
         "__NULLS_TABLE__": nulls_table,
-        "__MISSING_TEXT__": ", ".join("'" + t.replace("'", "''") + "'" for t in MISSING_TEXT),
+        "__MISSING_TEXT__": ", ".join(
+            "'" + t.replace("'", "''") + "'" for t in MISSING_TEXT
+        ),
         "__EXCLUDE_COND__": exclude_cond,
         "__RUN_DATE__": run_date,
         "__NUM_RE__": _NUM_RE,
@@ -624,8 +703,10 @@ def _wrap_condition(keys: Iterable[str]) -> str:
     if not keys:
         return "FALSE"
     in_list = ", ".join(f"'{k}'" for k in keys)
-    return (f"json_type(cf_json1) = 'OBJECT' AND len(json_keys(cf_json1)) = 1 "
-            f"AND json_keys(cf_json1)[1] IN ({in_list})")
+    return (
+        f"json_type(cf_json1) = 'OBJECT' AND len(json_keys(cf_json1)) = 1 "
+        f"AND json_keys(cf_json1)[1] IN ({in_list})"
+    )
 
 
 def _exclude_condition(names: Iterable[str]) -> str:
@@ -661,8 +742,16 @@ CREATE TABLE {ine}"{table}" (
 )"""
 
 
-def _repair(con, raw_col: str, fix_table: str, predicate: str, fn, pool,
-            batch_rows: int = 100_000, chunk: int = 5_000) -> int:
+def _repair(
+    con,
+    raw_col: str,
+    fix_table: str,
+    predicate: str,
+    fn,
+    pool,
+    batch_rows: int = 100_000,
+    chunk: int = 5_000,
+) -> int:
     """Push rows matching `predicate` through `fn` (Python) into temp table `fix_table`."""
     import pandas as pd
 
@@ -678,7 +767,7 @@ def _repair(con, raw_col: str, fix_table: str, predicate: str, fn, pool,
         if not rows:
             continue
         raws = [r[1] for r in rows]
-        chunks = [raws[i:i + chunk] for i in range(0, len(raws), chunk)]
+        chunks = [raws[i : i + chunk] for i in range(0, len(raws), chunk)]
         fixed = _map_chunks(fn, chunks, pool)
         df = pd.DataFrame({"rid": [r[0] for r in rows], "v": fixed})
         con.register("_fix_df", df)
@@ -689,11 +778,15 @@ def _repair(con, raw_col: str, fix_table: str, predicate: str, fn, pool,
 
 def _resolve_feature_types(type_counts: dict) -> list:
     """(model, version, feature) -> majority Data_type of its non-missing values (tie -> String)."""
-    return [(m, v, f, max(c.items(), key=lambda kv: (kv[1], kv[0] == DTYPE_STRING))[0])
-            for (m, v, f), c in type_counts.items()]
+    return [
+        (m, v, f, max(c.items(), key=lambda kv: (kv[1], kv[0] == DTYPE_STRING))[0])
+        for (m, v, f), c in type_counts.items()
+    ]
 
 
-def _type_missing(con, table: str, nulls_table: str, type_counts: dict, by_feature: bool) -> None:
+def _type_missing(
+    con, table: str, nulls_table: str, type_counts: dict, by_feature: bool
+) -> None:
     """Move the parked missing-value leaves into `table` (Values stay NULL).
 
     by_feature=True : Data_type is the feature's own type, so a numeric feature stays Float64.
@@ -703,8 +796,10 @@ def _type_missing(con, table: str, nulls_table: str, type_counts: dict, by_featu
 
     n_missing = con.execute(f'SELECT count(*) FROM "{nulls_table}"').fetchone()[0]
     if n_missing and by_feature:
-        ftypes = pd.DataFrame(_resolve_feature_types(type_counts),
-                              columns=["modelDisplayName", "modelVersionId", "Features", "ftype"])
+        ftypes = pd.DataFrame(
+            _resolve_feature_types(type_counts),
+            columns=["modelDisplayName", "modelVersionId", "Features", "ftype"],
+        )
         con.register("_ftype_df", ftypes)
         con.execute("CREATE OR REPLACE TEMP TABLE _ftype AS SELECT * FROM _ftype_df")
         con.unregister("_ftype_df")
@@ -716,10 +811,16 @@ def _type_missing(con, table: str, nulls_table: str, type_counts: dict, by_featu
         ).fetchall()
         con.execute(_fill(_TYPE_MISSING_SQL, table=table, nulls_table=nulls_table))
         con.execute("DROP TABLE _ftype")
-        log.info("Missing feature values kept as NULL: %d, Data_type from feature %s", n_missing, by_type)
+        log.info(
+            "Missing feature values kept as NULL: %d, Data_type from feature %s",
+            n_missing,
+            by_type,
+        )
     elif n_missing:
         con.execute(f'INSERT INTO "{table}" SELECT * FROM "{nulls_table}"')
-        log.info("Missing feature values kept as NULL (type_missing=False): %d", n_missing)
+        log.info(
+            "Missing feature values kept as NULL (type_missing=False): %d", n_missing
+        )
     con.execute(f'DROP TABLE "{nulls_table}"')
 
 
@@ -772,19 +873,29 @@ def build_duckdb_table(
     exclude_cond = _exclude_condition(exclude_features)
     workers = convert_workers or _default_workers()
     out_dir = Path(duckdb_path).resolve().parent
-    sample_csv = Path(failure_sample_path) if failure_sample_path else out_dir / "calcFeature_parse_failures.csv"
+    sample_csv = (
+        Path(failure_sample_path)
+        if failure_sample_path
+        else out_dir / "calcFeature_parse_failures.csv"
+    )
 
     pool = None
     if workers > 1:
         try:
             pool = ProcessPoolExecutor(max_workers=workers)
         except Exception as exc:  # e.g. restricted environment
-            log.warning("Could not start %d converter processes (%s); running in-process", workers, exc)
+            log.warning(
+                "Could not start %d converter processes (%s); running in-process",
+                workers,
+                exc,
+            )
 
     con = duckdb.connect(duckdb_path)
     stats: dict = {}
     samples: dict = {}
-    type_counts: dict = {}          # (model, version, feature) -> {Data_type: n non-missing values}
+    type_counts: dict = (
+        {}
+    )  # (model, version, feature) -> {Data_type: n non-missing values}
     nulls = f"{table_name}__missing"
     try:
         if memory_limit:
@@ -802,15 +913,32 @@ def build_duckdb_table(
         for i, f in enumerate(files, 1):
             path = str(f)
             con.execute(_fill(_SRC_SQL, path=path))
-            con.execute("CREATE OR REPLACE TEMP TABLE cf_fix (rid BIGINT, cf_json VARCHAR)")
-            con.execute("CREATE OR REPLACE TEMP TABLE pred_fix (rid BIGINT, pred VARCHAR)")
+            con.execute(
+                "CREATE OR REPLACE TEMP TABLE cf_fix (rid BIGINT, cf_json VARCHAR)"
+            )
+            con.execute(
+                "CREATE OR REPLACE TEMP TABLE pred_fix (rid BIGINT, pred VARCHAR)"
+            )
             n_cf = _repair(con, "cf_raw", "cf_fix", _CF_NEEDS_FIX, _convert_chunk, pool)
-            n_pred = _repair(con, "pred_raw", "pred_fix", _PRED_NEEDS_FIX,
-                             _extract_prediction_chunk, pool)
-            con.execute(_fill(_SJ_SQL, unwrap_array=unwrap_single_element_array,
-                              wrap_cond=wrap_cond))
+            n_pred = _repair(
+                con,
+                "pred_raw",
+                "pred_fix",
+                _PRED_NEEDS_FIX,
+                _extract_prediction_chunk,
+                pool,
+            )
+            con.execute(
+                _fill(
+                    _SJ_SQL,
+                    unwrap_array=unwrap_single_element_array,
+                    wrap_cond=wrap_cond,
+                )
+            )
 
-            for m, v, sel, n_rows, n_rep, n_bad, n_empty, n_nopred in con.execute(_STATS_SQL).fetchall():
+            for m, v, sel, n_rows, n_rep, n_bad, n_empty, n_nopred in con.execute(
+                _STATS_SQL
+            ).fetchall():
                 acc = stats.setdefault((m, v, sel), [0, 0, 0, 0, 0])
                 for j, x in enumerate((n_rows, n_rep, n_bad, n_empty, n_nopred)):
                     acc[j] += x
@@ -824,12 +952,20 @@ def build_duckdb_table(
                 bucket = type_counts.setdefault((m, v, feat), {})
                 bucket[dtype] = bucket.get(dtype, 0) + cnt
             con.execute(_fill(_INSERT_SQL, table=staging, run_date=run_date_s))
-            con.execute(_fill(_INSERT_MISSING_SQL, nulls_table=nulls, run_date=run_date_s))
+            con.execute(
+                _fill(_INSERT_MISSING_SQL, nulls_table=nulls, run_date=run_date_s)
+            )
             con.execute("DROP TABLE leaf")
             con.execute("DROP TABLE sj")
             con.execute("DROP TABLE src")
-            log.info("[%d/%d] processed %s (converted from Python repr: calcFeature=%d, prediction=%d)",
-                     i, len(files), f.name, n_cf, n_pred)
+            log.info(
+                "[%d/%d] processed %s (converted from Python repr: calcFeature=%d, prediction=%d)",
+                i,
+                len(files),
+                f.name,
+                n_cf,
+                n_pred,
+            )
 
         _type_missing(con, staging, nulls, type_counts, type_missing)
 
@@ -861,22 +997,58 @@ def _report_coverage(stats: dict, samples: dict, sample_csv: Path) -> None:
     """Log what was repaired / what still has no features, per model/version/Data_selection."""
     import pandas as pd
 
-    cols = ["modelDisplayName", "modelVersionId", "Data_selection",
-            "rows", "repaired", "unparseable", "empty_calcFeature", "no_prediction"]
-    df = pd.DataFrame([(*k, *v) for k, v in sorted(stats.items(), key=lambda kv: tuple(map(str, kv[0])))],
-                      columns=cols)
-    tot = df[["rows", "repaired", "unparseable", "empty_calcFeature", "no_prediction"]].sum()
-    log.info("calcFeature: %d rows | converted from Python repr: %d | still unparseable: %d | "
-             "empty/NULL: %d | rows without a Prediction: %d",
-             tot["rows"], tot["repaired"], tot["unparseable"], tot["empty_calcFeature"], tot["no_prediction"])
-    bad = df[(df["unparseable"] > 0) | (df["empty_calcFeature"] > 0) | (df["no_prediction"] > 0)]
+    cols = [
+        "modelDisplayName",
+        "modelVersionId",
+        "Data_selection",
+        "rows",
+        "repaired",
+        "unparseable",
+        "empty_calcFeature",
+        "no_prediction",
+    ]
+    df = pd.DataFrame(
+        [
+            (*k, *v)
+            for k, v in sorted(stats.items(), key=lambda kv: tuple(map(str, kv[0])))
+        ],
+        columns=cols,
+    )
+    tot = df[
+        ["rows", "repaired", "unparseable", "empty_calcFeature", "no_prediction"]
+    ].sum()
+    log.info(
+        "calcFeature: %d rows | converted from Python repr: %d | still unparseable: %d | "
+        "empty/NULL: %d | rows without a Prediction: %d",
+        tot["rows"],
+        tot["repaired"],
+        tot["unparseable"],
+        tot["empty_calcFeature"],
+        tot["no_prediction"],
+    )
+    bad = df[
+        (df["unparseable"] > 0)
+        | (df["empty_calcFeature"] > 0)
+        | (df["no_prediction"] > 0)
+    ]
     if bad.empty:
         return
-    log.warning("Groups with rows missing features/prediction:\n%s", bad.to_string(index=False))
+    log.warning(
+        "Groups with rows missing features/prediction:\n%s", bad.to_string(index=False)
+    )
     if samples:
-        rows = [(m, v, sel, raw) for (m, v, sel), raws in samples.items() for raw in raws]
-        pd.DataFrame(rows, columns=["modelDisplayName", "modelVersionId", "Data_selection",
-                                    "calcFeature_first_300_chars"]).to_csv(sample_csv, index=False)
+        rows = [
+            (m, v, sel, raw) for (m, v, sel), raws in samples.items() for raw in raws
+        ]
+        pd.DataFrame(
+            rows,
+            columns=[
+                "modelDisplayName",
+                "modelVersionId",
+                "Data_selection",
+                "calcFeature_first_300_chars",
+            ],
+        ).to_csv(sample_csv, index=False)
         log.warning("Raw samples of unparseable calcFeature written to %s", sample_csv)
 
 
@@ -911,22 +1083,36 @@ def run_pipeline(
     the apps-score Prediction fix needs one fresh export with this script.
     """
     if not skip_export:
-        export_query_to_gcs(sql, project, bucket, gcs_prefix, location,
-                            calc_feature_is_json_type)
+        export_query_to_gcs(
+            sql, project, bucket, gcs_prefix, location, calc_feature_is_json_type
+        )
 
-    tmp_root = Path(local_dir) if local_dir else Path(tempfile.mkdtemp(prefix="ml_vec_"))
+    tmp_root = (
+        Path(local_dir) if local_dir else Path(tempfile.mkdtemp(prefix="ml_vec_"))
+    )
     try:
         files = download_parquet_from_gcs(bucket, gcs_prefix, tmp_root, project)
-        return build_duckdb_table(files, duckdb_path, table_name, run_date, mode,
-                                  memory_limit, threads, convert_workers,
-                                  type_missing=type_missing, exclude_features=exclude_features)
+        return build_duckdb_table(
+            files,
+            duckdb_path,
+            table_name,
+            run_date,
+            mode,
+            memory_limit,
+            threads,
+            convert_workers,
+            type_missing=type_missing,
+            exclude_features=exclude_features,
+        )
     finally:
         if not keep_local_parquet:
             shutil.rmtree(tmp_root, ignore_errors=True)
 
 
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
+    )
     # `python Ml_Vector_Pipeline_Modified.py --skip-export` re-uses parquet already in GCS (no BigQuery cost)
     out = run_pipeline(skip_export="--skip-export" in sys.argv)
     print(f"Done -> {out} (table: {TABLE_NAME})")

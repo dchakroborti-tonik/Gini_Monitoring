@@ -349,7 +349,10 @@ def calculate_stability_value(
 def calculate_bins_deciles(df, col):
     # Handle NaN values before applying binning
     df = df.dropna(subset=[col])  # Drop rows where the value in the column is NaN
-    
+
+    if df.empty:
+        return 0, 0
+
     if pd.api.types.is_numeric_dtype(df[col]):
         # For numeric columns, use quantile or uniform binning
         try:
@@ -362,7 +365,7 @@ def calculate_bins_deciles(df, col):
             bins_used = len(pd.unique(uniform_bins))  # Unique bins used for uniform binning
             return deciles, bins_used
         
-        except ValueError as e:
+        except (ValueError, IndexError) as e:
             # print(f"Error in binning column {col}: {e}")
             return None, None
     
