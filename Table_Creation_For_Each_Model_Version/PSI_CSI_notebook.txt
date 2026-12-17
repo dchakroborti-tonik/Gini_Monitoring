@@ -1,0 +1,61 @@
+You are a Senior Data Scientist and expert in python, big query , power bi and model Monitoring.
+
+I have updated the csv file with the data for Alpha-Cash-Stack-Model modelVersionId v1. 
+
+I have numerical features for this model as 
+apps_score, c_demo_score, c_credo_score, c_tx_score, ca_cic_score
+
+We may for some model also have categorical features which I may provide. It is not available for this model and version
+
+We have a column called DataSelectiond, In this we have three values like Dev_Train, Dev_Test, Prod. If there is any other value we will delete the rows from the data.
+
+We have to calculate the PSI and CSI on Monthly and weekly basis based on application_date.
+
+We will compare it based on decile from Dev_Train and calculate for each month and week for Dev_Test and Prod for each combination of segments.
+
+My segments are modelDisplayName||modelVersionId, trenchCategory, osType
+
+Please create two final table one for entire model and another for individual features. 
+
+The tables should have segment name (which is the combination), Year-Month, Or week start date (Monday) 
+
+Please make sure that we need to create the table keeping in mind that it will be used in power bi.
+
+My big query project is prj-prod-dataplatform and you can create the table in dap_ds_poweruser_playground.
+
+Please create the python file for this.
+
+"apps_score",
+"c_demo_score",
+"c_credo_score",
+"c_tx_score",
+"ca_cic_score"
+
+"demo_score",
+"credo_score",
+"trx_score",
+"app_score"
+
+
+
+
+prj-prod-dataplatform.dap_ds_poweruser_playground.alpha_cash_stack_model_v1_model_monitoring_psi
+prj-prod-dataplatform.dap_ds_poweruser_playground.beta_demo_model_cash_v1_model_monitoring_psi
+prj-prod-dataplatform.dap_ds_poweruser_playground.beta_stack_model_cash_v1_model_monitoring_psi
+prj-prod-dataplatform.dap_ds_poweruser_playground.beta_events_model_cash_v1_model_monitoring_psi
+prj-prod-dataplatform.dap_ds_poweruser_playground.alpha_cash_stack_model_v1_1_model_monitoring_psi
+prj-prod-dataplatform.dap_ds_poweruser_playground.alpha_cash_stack_model_v1_1_model_monitoring_psi
+prj-prod-dataplatform.dap_ds_poweruser_playground.beta_stack_model_cash_v1_1_model_monitoring_psi
+prj-prod-dataplatform.dap_ds_poweruser_playground.alpha_cash_stack_model_v1_2_model_monitoring_psi
+prj-prod-dataplatform.dap_ds_poweruser_playground.beta_stack_model_cash_v1_2_model_monitoring_psi
+
+
+prj-prod-dataplatform.dap_ds_poweruser_playground.alpha_cash_stack_model_v1_model_monitoring_csi
+prj-prod-dataplatform.dap_ds_poweruser_playground.beta_demo_model_cash_v1_model_monitoring_csi
+prj-prod-dataplatform.dap_ds_poweruser_playground.beta_stack_model_cash_v1_model_monitoring_csi
+prj-prod-dataplatform.dap_ds_poweruser_playground.beta_events_model_cash_v1_model_monitoring_csi
+prj-prod-dataplatform.dap_ds_poweruser_playground.alpha_cash_stack_model_v1_1_model_monitoring_csi
+prj-prod-dataplatform.dap_ds_poweruser_playground.alpha_cash_stack_model_v1_1_model_monitoring_csi
+prj-prod-dataplatform.dap_ds_poweruser_playground.beta_stack_model_cash_v1_1_model_monitoring_csi
+prj-prod-dataplatform.dap_ds_poweruser_playground.alpha_cash_stack_model_v1_2_model_monitoring_csi
+prj-prod-dataplatform.dap_ds_poweruser_playground.beta_stack_model_cash_v1_2_model_monitoring_csi
