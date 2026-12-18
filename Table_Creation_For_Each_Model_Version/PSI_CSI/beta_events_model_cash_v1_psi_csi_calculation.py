@@ -65,6 +65,9 @@ COL_DATA_SEL = "DataSelection"
 COL_DATE = "application_date"
 COL_ID = "digitalLoanAccountId"  # used to drop duplicate applications (if present)
 
+# osType spellings -> canonical segment value (keys are lower case)
+OS_CANONICAL = {"android": "Android", "ios": "iOS"}
+
 BASELINE_LABEL = "Dev_Train"
 SCORED_LABELS = ["Dev_Test", "Prod"]
 VALID_DATA_SELECTIONS = [BASELINE_LABEL] + SCORED_LABELS
@@ -72,27 +75,28 @@ VALID_DATA_SELECTIONS = [BASELINE_LABEL] + SCORED_LABELS
 # Features per model. Key = "<modelDisplayName>||<modelVersionId>".
 # Add categorical features to the "categorical" list when you have them.
 MODEL_FEATURES = {
-    "beta_stack_model_cash||v1": {
+    "beta_events_model_cash||v1": {
         "numeric": [
             "total_events_cnt_7d",
             "active_days_cnt_7d",
-            "event_gap_avg_sec_7d",
-            "journey_active_total_mins_7d",
-            "loan_calc_total_ratio_7d",
             "calculator_repeat_cnt_7d",
+            "popup_no_vas_cnt_7d",
+            "summary_with_vas_cnt_7d",
+            "vas_info_cnt_7d",
+            "vas_during_journey_cnt_7d",
+            "dropoff_before_ref2_cnt_7d",
+            "days_on_book",
+            "event_gap_avg_sec_7d",
+            "loan_calc_total_ratio_7d",
             "calculator_time_spent_avg_7d",
             "summary_time_spent_avg_7d",
-            "summary_with_vas_cnt_7d",
-            "vas_during_journey_cnt_7d",
-            "vas_info_cnt_7d",
-            "vas_to_income_sec_7d",
-            "popup_no_vas_cnt_7d",
-            "dropoff_before_ref2_cnt_7d",
             "purpose_to_income_log_sec_7d",
             "purpose_to_income_med_mins_7d",
+            "vas_to_income_sec_7d",
             "time_on_ref1_max_sec_7d",
             "tod_variance_7d",
-            "days_on_book",
+            "journey_active_total_mins_7d",
+            "event_score",
         ],
         "categorical": [],
     },
@@ -100,7 +104,7 @@ MODEL_FEATURES = {
 
 N_BINS = 10  # deciles
 EPSILON = 0.0001  # floor for proportions
-MIN_RECORDS = 100  # low_volume_flag if records in a period < MIN_RECORDS
+MIN_RECORDS = 10  # low_volume_flag if records in a period < MIN_RECORDS
 PSI_MODERATE, PSI_SIGNIFICANT = 0.10, 0.25
 OTHER_CATEGORY = "__OTHER__"
 
@@ -162,6 +166,9 @@ def clean(df: pd.DataFrame, extra_cols: list[str]) -> pd.DataFrame:
     # segment columns
     for c in [COL_MODEL, COL_VERSION, COL_TRENCH, COL_OS]:
         df[c] = df[c].astype("string").str.strip().fillna("Unknown")
+    # osType arrives in mixed case ('Android'/'android', 'iOS'/'ios'), which would split
+    # one segment into two with different baselines. Normalise to one spelling.
+    df[COL_OS] = df[COL_OS].str.lower().map(OS_CANONICAL).fillna(df[COL_OS])
 
     # duplicates
     if COL_ID in df.columns:
@@ -172,10 +179,13 @@ def clean(df: pd.DataFrame, extra_cols: list[str]) -> pd.DataFrame:
             log.warning("Dropping %d duplicate %s rows", dup.sum(), COL_ID)
         df = df[~dup]
 
-    # numeric conversion
+    # numeric conversion -> plain float64 with NaN for missing.
+    # BigQuery returns nullable dtypes (Int64 / Float64 / boolean) holding pd.NA, which
+    # cannot be converted with .to_numpy(dtype=float). Casting to float64 here turns
+    # every pd.NA into np.nan so the binning code works on ordinary NumPy arrays.
     num_cols = {COL_SCORE} | {f for m in MODEL_FEATURES.values() for f in m["numeric"]}
     for c in num_cols & set(df.columns) & set(extra_cols + [COL_SCORE]):
-        df[c] = pd.to_numeric(df[c], errors="coerce")
+        df[c] = pd.to_numeric(df[c], errors="coerce").astype("float64")
 
     df["segment_name"] = (
         df[COL_MODEL]
@@ -213,7 +223,7 @@ def status(v: float) -> str:
 
 def numeric_edges(base: pd.Series) -> np.ndarray | None:
     """Decile cut points of the baseline (unique). None if baseline has no values."""
-    vals = base.dropna().to_numpy(dtype=float)
+    vals = base.dropna().to_numpy(dtype="float64", na_value=np.nan)
     if vals.size == 0:
         return None
     qs = np.linspace(0, 1, N_BINS + 1)[1:-1]
@@ -222,7 +232,8 @@ def numeric_edges(base: pd.Series) -> np.ndarray | None:
 
 def numeric_bin_codes(s: pd.Series, edges: np.ndarray) -> np.ndarray:
     """Bin index 0..len(edges) (right-inclusive), nulls -> len(edges)+1 (Missing)."""
-    x = s.to_numpy(dtype=float)
+    # na_value makes this safe even if a nullable dtype (Float64/Int64) slips through
+    x = pd.to_numeric(s, errors="coerce").to_numpy(dtype="float64", na_value=np.nan)
     codes = np.searchsorted(edges, x, side="left")
     codes = np.where(np.isnan(x), len(edges) + 1, codes)
     return codes
