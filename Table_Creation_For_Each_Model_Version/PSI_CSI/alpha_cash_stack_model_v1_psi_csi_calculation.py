@@ -72,7 +72,7 @@ VALID_DATA_SELECTIONS = [BASELINE_LABEL] + SCORED_LABELS
 # Features per model. Key = "<modelDisplayName>||<modelVersionId>".
 # Add categorical features to the "categorical" list when you have them.
 MODEL_FEATURES = {
-    "Alpha-Cash-Stack-Model||v1": {
+    "alpha_stack_model_cash||v1": {
         "numeric": [
             "apps_score",
             "c_demo_score",
@@ -148,6 +148,9 @@ def clean(df: pd.DataFrame, extra_cols: list[str]) -> pd.DataFrame:
     # segment columns
     for c in [COL_MODEL, COL_VERSION, COL_TRENCH, COL_OS]:
         df[c] = df[c].astype("string").str.strip().fillna("Unknown")
+    # Dev tables use 'Android'/'iOS', Prod uses 'android'/'ios': normalise the case so
+    # Dev_Train / Dev_Test / Prod rows of the same OS fall into the same segment.
+    df[COL_OS] = df[COL_OS].str.lower()
 
     # duplicates
     if COL_ID in df.columns:

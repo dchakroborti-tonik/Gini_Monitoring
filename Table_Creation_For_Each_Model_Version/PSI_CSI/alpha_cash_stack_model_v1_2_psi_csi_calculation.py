@@ -72,7 +72,7 @@ VALID_DATA_SELECTIONS = [BASELINE_LABEL] + SCORED_LABELS
 # Features per model. Key = "<modelDisplayName>||<modelVersionId>".
 # Add categorical features to the "categorical" list when you have them.
 MODEL_FEATURES = {
-    "Alpha-Cash-Stack-Model||v1.2": {
+    "alpha_stack_model_cash||v1.2": {
         "numeric": [
             "apps_score",
             "c_demo_score",
