@@ -78,6 +78,7 @@ MODEL_FEATURES = {
         ],
         "categorical": [
             "ln_age",
+            "ln_doc_type",
             "ln_doc_type_rolled",
             "ln_industry_new_cat_bin",
             "ln_ref1_type",
@@ -86,6 +87,7 @@ MODEL_FEATURES = {
             "ln_education_level",
             "trench_category",
             "ln_cnt_dependents",
+            "ln_city",
             "ln_city_cat",
             "ln_brand_bin",
         ],
